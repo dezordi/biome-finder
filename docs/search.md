@@ -240,6 +240,32 @@ salmon aquaculture environment with no sample description. The 150 rows were dra
 `search` found genomes beyond the survey, so isolates aren't in the benchmark yet. The 40 curated by hand agree with the skill's decisions on all 40 (after review), with
 tier A 12/12 and tier D 20/20.
 
+### Catalogue benchmark
+
+`benchmark/catalogue_benchmark.py` scores `search` against MGnify's genome catalogues, with no
+curation needed: the answer key is the catalogue a genome is in. It draws a seeded random sample of
+genomes from every prokaryote catalogue (10 each by default) and scores all of them with each
+config that names an `mgnify_catalogue`, so a config sees its own genomes and every other
+catalogue's. MGnify study biomes (action 1) are switched off for the run, since the catalogues
+were built from those studies, and so is the extra ENA genome query. Outputs go to
+`benchmark/catalogue_benchmark/` (git-ignored): `testset.tsv`, `<config>.samples.tsv`, `scores.tsv`.
+
+```bash
+python benchmark/catalogue_benchmark.py --per-catalogue 10 --seed 20261207
+```
+
+On 2026-12-07 (178 genomes from 18 catalogues, both configs still drafts, no GOLD export):
+
+| config | positives | tier A+B | tier C | tier D | negatives | tier A+B | tier C | tier D |
+|---|---|---|---|---|---|---|---|---|
+| barley-rhizosphere-prok | 29 | 20 | 9 | 0 | 149 | 0 | 145 | 4 |
+| soil-prok | 9 | 4 | 5 | 0 | 169 | 0 | 156 | 13 |
+
+A positive is a genome whose catalogue lineage is the config's `catalogue_biome` or under it, so
+maize and tomato rhizosphere genomes count as positives for the barley config: host is not tested.
+No genome was accepted wrongly; nearly every negative lands in tier C, since `search` has no
+automatic "other biome" verdict for a record without an opposing ENVO term or GOLD ecosystem.
+
 ## Re-running
 
 `search` merges by `record_accession`. It rewrites the automatic columns and keeps
