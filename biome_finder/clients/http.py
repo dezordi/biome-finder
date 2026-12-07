@@ -21,7 +21,8 @@ def get(
     check: Callable[[str], bool] | None = None,
     data: dict[str, object] | None = None,
 ) -> Response[str | None]:
-    """GET a URL (text), cached on disk; retries with backoff on 429/5xx/network errors.
+    """GET a URL (text), cached on disk; retries with backoff on 429/5xx/network errors,
+    including a timeout or a dropped connection while the body is being read.
     404 gives `Response(404, None)`; other HTTP errors raise.
 
     `check(text) -> bool` rejects a bad response (e.g. truncated): it is retried and never cached.
@@ -50,10 +51,11 @@ def get(
             if e.code not in (429, 500, 502, 503, 504) or attempt == retries - 1:
                 raise
             info(f"HTTP {e.code}, retrying in {2**attempt} s: {url}")
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            # A timeout or reset while reading the body is raised bare, not as a URLError.
             if attempt == retries - 1:
                 raise
-            info(f"{e.reason}, retrying in {2**attempt} s: {url}")
+            info(f"{getattr(e, 'reason', None) or e!r}, retrying in {2**attempt} s: {url}")
         time.sleep(2**attempt)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache.write_text(text)
